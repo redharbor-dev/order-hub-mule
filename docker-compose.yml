@@ -1,0 +1,16 @@
+services:
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    ports:
+      - "9092:9092"
+
+  mock-warehouse:
+    image: eclipse-temurin:17
+    command: java /app/WarehouseMock.java
+    environment:
+      FAIL_RATE: "0"
+    volumes:
+      - ./mocks/warehouse:/app
+    ports:
+      - "8083:8080"

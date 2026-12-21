@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:kafka="http://www.mulesoft.org/schema/mule/kafka"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/kafka http://www.mulesoft.org/schema/mule/kafka/current/mule-kafka.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="992fceeb-f8a5-4b72-ac86-a760f0728e6d" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<configuration-properties doc:name="Configuration properties" doc:id="dcccc821-a1fe-443b-8160-66178885cece" file="config-local.yaml" />
+	<kafka:producer-config name="Apache_Kafka_Producer_configuration" doc:name="Apache Kafka Producer configuration" doc:id="49a68b10-7836-432c-87d9-878bde4a595f" >
+		<kafka:producer-plaintext-connection idempotence="true" producerAck="ALL">
+			<kafka:bootstrap-servers >
+				<kafka:bootstrap-server value="${kafka.bootstrap}" />
+			</kafka:bootstrap-servers>
+		</kafka:producer-plaintext-connection>
+	</kafka:producer-config>
+	<kafka:consumer-config name="Apache_Kafka_Consumer_configuration" doc:name="Apache Kafka Consumer configuration" doc:id="2c94dd0a-2556-4593-981a-59e3e9e02422" >
+		<kafka:consumer-plaintext-connection groupId="${kafka.group}" >
+			<kafka:bootstrap-servers >
+				<kafka:bootstrap-server value="${kafka.bootstrap}" />
+			</kafka:bootstrap-servers>
+			<kafka:topic-patterns >
+				<kafka:topic-pattern value="${kafka.topic}" />
+			</kafka:topic-patterns>
+		</kafka:consumer-plaintext-connection>
+	</kafka:consumer-config>
+	<flow name="orders-procFlow" doc:id="07114e68-75f9-42c6-b0a2-d1952c310c7e" >
+		<http:listener doc:name="Listener" doc:id="22278806-b19f-4368-829d-6e1a2f819e7b" config-ref="HTTP_Listener_config" path="/health"/>
+		<set-payload value='#[output application/json --- { status: "ok" }]' doc:name="Set Payload" doc:id="90a2ab88-c314-4b77-9435-41eac530b8c3" />
+	</flow>
+	<flow name="test-publish" doc:id="0cb6f66f-9eed-447e-aa00-ad4ec79ccd42">
+		<http:listener doc:name="Listener" doc:id="7cd98500-5525-460a-8bd5-1ae387633f82" config-ref="HTTP_Listener_config" path="/test/publish" />
+		<kafka:publish doc:name="Publish" doc:id="bde81714-4ebc-4b60-9192-b6a81e7e34bf" config-ref="Apache_Kafka_Producer_configuration" topic="${kafka.topic}" key="#[payload.orderId as String]" />
+		<set-payload value='#[output application/json --- {&#10;  status: "published",&#10;  topic: payload.topic,&#10;  partition: payload.partition,&#10;  offset: payload.offset&#10;}]' doc:name="Set Payload" doc:id="c88bffe4-7d77-4b31-95a6-ef4826d54457" />
+	</flow>
+	<flow name="payments-consumer" doc:id="b8a45a6d-a418-42a7-a43a-94dcd3b11247" >
+		<kafka:message-listener doc:name="Message listener" doc:id="d1ec514f-e0d4-447c-890a-011568268111" config-ref="Apache_Kafka_Consumer_configuration"/>
+		<ee:transform doc:name="Transform Message" doc:id="b2691b5f-e420-424b-9e93-9c06d578977d" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+read(payload as Binary, "application/json")]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="337831d6-f57a-4f95-ba4e-dbd174eef691" message="#['Received from Kafka: ' ++ write(payload, 'application/json', {indent: false})]"/>
+	</flow>
+</mule>

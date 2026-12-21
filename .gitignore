@@ -1,0 +1,8 @@
+.metadata/
+.mule/
+.tooling/
+.tooling-apps-cache/
+target/
+.settings/
+.classpath
+.project
